@@ -154,6 +154,16 @@ class Api:
         if self._senaste_mapp and sys.platform == "win32":
             os.startfile(self._senaste_mapp)
 
+    def genomskinlighet(self):
+        """Windows-inställningen Genomskinlighetseffekter (HIG: Reduce Transparency)."""
+        try:
+            import winreg
+            nyckel = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, nyckel) as k:
+                return bool(winreg.QueryValueEx(k, "EnableTransparency")[0])
+        except OSError:
+            return True
+
     # ---------- uppdatering ----------
     def version(self):
         return __version__

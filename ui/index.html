@@ -75,6 +75,9 @@ svg.ikon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-w
   .glass:not(.tonad) { background: var(--glass-solid); }
   .kant { display: none; }
 }
+:root.utan-glas .glass, :root.utan-glas .kant { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:root.utan-glas .glass:not(.tonad) { background: var(--glass-solid); }
+:root.utan-glas .kant { display: none; }
 @media (prefers-contrast: more) { :root { --hair: rgba(127, 127, 127, .6); --muted: var(--text2); } }
 
 /* ---------- innehållet: kontaktarket fyller fönstret ---------- */
@@ -496,7 +499,8 @@ document.fonts.ready.then(() => document.querySelectorAll('.seg').forEach(flytta
 /* ---------- Liquid Glass: ljusbrytning i kanten, en förskjutningskarta per glasyta ---------- */
 let linsNr = 0;
 function linsa(el) {
-  if (!el.dataset.lens || matchMedia('(prefers-reduced-transparency: reduce)').matches) return;
+  if (!el.dataset.lens || document.documentElement.classList.contains('utan-glas')
+      || matchMedia('(prefers-reduced-transparency: reduce)').matches) return;
   const w = el.offsetWidth, h = el.offsetHeight;
   if (w < 4 || h < 4) return;
   const rad = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, h / 2, w / 2);
@@ -637,6 +641,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('pywebviewready', async () => {
+  if (!(await api().genomskinlighet())) document.documentElement.classList.add('utan-glas');
   version = await api().version();
   $('#versionText').textContent = version === 'dev' ? 'Utvecklarversion' : `Version ${version}`;
   info();
