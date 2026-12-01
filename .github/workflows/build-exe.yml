@@ -24,7 +24,7 @@ jobs:
         run: |
           "__version__ = `"1.$env:GITHUB_RUN_NUMBER`"" | Out-File -Encoding utf8 version.py
           Get-Content version.py
-      - run: pyinstaller --onefile --windowed --name Bildkonverterare --collect-all pillow_heif --add-data "ui;ui" bildkonverterare.py
+      - run: pyinstaller --onefile --windowed --name Bildkonverterare --collect-all pillow_heif --add-data "ui;ui" --icon ui/ikon.ico bildkonverterare.py
       - name: Roktest av exe (slapp-pa-ikonen-laget)
         shell: pwsh
         run: |

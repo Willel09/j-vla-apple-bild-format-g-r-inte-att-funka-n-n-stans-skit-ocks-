@@ -16,6 +16,7 @@ from version import __version__
 
 STORLEKAR = {"Original": None, "3840": 3840, "2048": 2048, "1280": 1280}
 UI = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "ui" / "index.html"
+IKON = UI.with_name("ikon.ico")
 
 
 def kor_alla(filer, on_klar=None, **opts):
@@ -230,7 +231,7 @@ def main():
     uppdatera.stada_gammal()
     import webview
     skapa_fonster(Api())
-    webview.start()
+    webview.start(icon=str(IKON))
 
 
 if __name__ == "__main__":

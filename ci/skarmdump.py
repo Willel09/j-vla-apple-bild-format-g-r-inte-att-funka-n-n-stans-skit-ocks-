@@ -75,6 +75,6 @@ def test():
         fonster.destroy()
 
 
-webview.start(test)
+webview.start(test, icon=str(b.IKON))
 assert not fel, fel
 print("OK – fönstret laddade, konverterade och skärmdumpar sparades")

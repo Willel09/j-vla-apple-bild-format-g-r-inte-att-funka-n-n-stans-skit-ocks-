@@ -1,3 +1,5 @@
+<img src="ui/ikon.png" width="96" alt="">
+
 # Bildkonverterare
 
 iPhone sparar bilder som HEIC, och det formatet går inte att öppna på halva internet. Det här programmet gör om dem till JPG, PNG, WebP eller PDF på Windows. Det läser också AVIF, WebP, PNG, JPG, TIFF, BMP och GIF.
