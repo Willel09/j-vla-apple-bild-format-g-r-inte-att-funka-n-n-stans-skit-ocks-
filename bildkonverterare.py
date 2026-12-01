@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tkinter import filedialog, font as tkfont, messagebox, ttk
 
-from PIL import Image, ImageOps, ImageTk
+from PIL import Image, ImageDraw, ImageOps, ImageTk
 
 from konvertera import FORMAT, IN_EXT, hitta_bilder, konvertera
 
@@ -84,6 +84,25 @@ def slapp_pa_ikonen(args):
     return 1 if fel or not filer else 0
 
 
+def kryssruta(c, sida, ikryssad):
+    """Ritar en rundad kryssruta i 4x och skalar ner, så kanterna blir mjuka."""
+    k = 4
+    im = Image.new("RGBA", (sida * k, sida * k + k * 6), (0, 0, 0, 0))  # lite luft till texten
+    d = ImageDraw.Draw(im)
+    ruta = (k, k * 4, sida * k - k, sida * k + k * 2)
+    if ikryssad:
+        d.rounded_rectangle(ruta, radius=4 * k, fill=c["accent"])
+        x0, y0, s = ruta[0], ruta[1], sida * k - 2 * k
+        d.line([(x0 + s * .25, y0 + s * .52), (x0 + s * .43, y0 + s * .70), (x0 + s * .76, y0 + s * .32)],
+               fill=c["on_accent"], width=round(2 * k * sida / 18), joint="curve")
+    else:
+        d.rounded_rectangle(ruta, radius=4 * k, fill=c["surface"], outline=c["muted"], width=k)
+    w = im.width // k + 6
+    ut = Image.new("RGBA", (w, im.height // k), (0, 0, 0, 0))
+    ut.paste(im.resize((im.width // k, im.height // k), Image.LANCZOS), (0, 0))
+    return ut
+
+
 def tumnagel(f, sida):
     try:
         with Image.open(f) as im:
@@ -102,7 +121,7 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
         self.c = c = FARGER[tema or systemtema()]
         self.s = self.winfo_fpixels("1i") / 96
         self.title("Bildkonverterare")
-        self.geometry(f"{self.px(820)}x{self.px(700)}")
+        self.geometry(f"{self.px(820)}x{min(self.px(700), self.winfo_screenheight() - self.px(96))}")
         self.minsize(self.px(640), self.px(560))
         self.configure(bg=c["bg"])
         self.filer, self.tummar, self.status = [], {}, {}
@@ -119,7 +138,7 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
         self.stil()
         self.bygg()
         self.morkt_namnlist(tema or systemtema())
-        self.after(60, self.hamta_tummar)
+        self.after(50, self.huvudtrad)
 
     def px(self, n):
         return round(n * self.s)
@@ -165,8 +184,14 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
         st.configure("Sheet.TFrame", background=c["sheet"])
         st.configure("Empty.TLabel", background=c["sheet"], font=self.f_empty)
         st.configure("EmptyMuted.TLabel", background=c["sheet"], foreground=c["muted"], font=self.f_small)
-        st.configure("TCheckbutton", indicatorbackground=c["surface"], indicatorforeground=c["on_accent"])
-        st.map("TCheckbutton", indicatorbackground=[("selected", c["accent"])], background=[("active", c["bg"])])
+        self.kryss = [ImageTk.PhotoImage(kryssruta(c, self.px(18), v), master=self) for v in (False, True)]
+        st.element_create("Kryss.indicator", "image", self.kryss[0], ("selected", self.kryss[1]))
+        st.layout("TCheckbutton", [("Checkbutton.padding", {"sticky": "nswe", "children": [
+            ("Kryss.indicator", {"side": "left", "sticky": ""}),
+            ("Checkbutton.focus", {"side": "left", "sticky": "w", "children": [
+                ("Checkbutton.label", {"sticky": "nswe"})]})]})])
+        st.configure("TCheckbutton", padding=(0, self.px(2)), indicatormargin=0)
+        st.map("TCheckbutton", background=[("active", c["bg"])])
         for w in ("TCombobox", "TSpinbox"):
             st.configure(w, padding=self.px(5), arrowsize=self.px(12), lightcolor=c["surface"], darkcolor=c["surface"])
             st.map(w, fieldbackground=[("readonly", c["surface"]), ("disabled", c["bg"])],
@@ -270,7 +295,7 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
         ttk.Button(r3, text="Ändra…", style="Link.TButton", command=self.valj_ut).pack(side="left", padx=(p(8), 0))
 
         # Botten: förlopp och en tydlig huvudknapp
-        ttk.Separator(sida).pack(fill="x", pady=(p(16), p(16)))
+        tk.Frame(sida, height=1, bg=c["line"]).pack(fill="x", pady=(p(16), p(16)))
         botten = ttk.Frame(sida)
         botten.pack(fill="x")
         self.kor_knapp = ttk.Button(botten, style="Accent.TButton", command=self.starta)
@@ -308,7 +333,7 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
         for f in nya:
             self.filer.append(f)
             self.status[f] = None
-            self.tpool.submit(lambda f=f: self.tq.put(tumnagel(f, self.px(208))))
+            self.tpool.submit(lambda f=f: self.tq.put(lambda t=tumnagel(f, self.px(208)): self.ny_tumme(*t)))
         if nya:
             self.klar_text.configure(text="")
             self.visa_knapp.pack_forget()
@@ -362,16 +387,16 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
                 state="normal" if n else "disabled")
         self.rita()
 
-    def hamta_tummar(self):
-        nytt = False
+    def huvudtrad(self):
+        """Tk är inte trådsäkert: bakgrundstrådar lägger funktioner i self.tq, de körs här."""
         while not self.tq.empty():
-            f, im = self.tq.get_nowait()
-            if f in self.status and im:
-                self.tummar[f] = ImageTk.PhotoImage(im, master=self)
-                nytt = True
-        if nytt:
+            self.tq.get_nowait()()
+        self.after(50, self.huvudtrad)
+
+    def ny_tumme(self, f, im):
+        if f in self.status and im:
+            self.tummar[f] = ImageTk.PhotoImage(im, master=self)
             self.rita()
-        self.after(60, self.hamta_tummar)
 
     def rita(self):
         if self.ritning_vantar:
@@ -440,11 +465,11 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
                 self.prog.configure(value=klara[0])
                 self.kor_knapp.configure(text=f"Konverterar {klara[0]} av {len(filer)}")
                 self.rita()
-            self.after(0, ui)
+            self.tq.put(ui)
 
         def jobb():
             resultat = kor_alla(filer, on_klar=en_klar, **opts)
-            self.after(0, self.klar, *resultat)
+            self.tq.put(lambda: self.klar(*resultat))
 
         threading.Thread(target=jobb, daemon=True).start()
 
