@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bildkonverterare</title>
+<style>
+/* Varmgrå neutraler (fotolabb), en bärnstensaccent som mörkrumslampa. */
+:root {
+  color-scheme: light dark;
+  --bg: #F2F1EE; --tile: #E4E1DC; --text: #1F1D1B; --text2: #57534E; --muted: #67625B;
+  --accent: #9A4A0C; --on-accent: #FFFFFF; --ok: #2F7D4F; --err: #B3261E;
+  --glass: rgba(251, 250, 248, .72); --glass-thick: rgba(251, 250, 248, .9); --glass-solid: #FBFAF8; --press: rgba(31, 29, 27, .07);
+  --rim: rgba(255, 255, 255, .85); --rim-low: rgba(255, 255, 255, .25); --hair: rgba(31, 29, 27, .10);
+  --track: rgba(31, 29, 27, .07); --lens-fill: rgba(255, 255, 255, .92);
+  --shade: 0 14px 36px rgba(40, 30, 20, .16), 0 2px 6px rgba(40, 30, 20, .08);
+  --ease: cubic-bezier(.32, .72, 0, 1); --spring: cubic-bezier(.34, 1.3, .64, 1);
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161514; --tile: #242220; --text: #EDEBE8; --text2: #BAB5AE; --muted: #A09A92;
+    --accent: #E3954B; --on-accent: #1C1B1A; --ok: #5DBB84; --err: #F2786E;
+    --glass: rgba(40, 38, 36, .72); --glass-thick: rgba(40, 38, 36, .9); --glass-solid: #2A2826; --press: rgba(255, 255, 255, .08);
+    --rim: rgba(255, 255, 255, .28); --rim-low: rgba(255, 255, 255, .06); --hair: rgba(255, 255, 255, .09);
+    --track: rgba(255, 255, 255, .07); --lens-fill: rgba(255, 255, 255, .16);
+    --shade: 0 14px 36px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161514; --tile: #242220; --text: #EDEBE8; --text2: #BAB5AE; --muted: #A09A92;
+  --accent: #E3954B; --on-accent: #1C1B1A; --ok: #5DBB84; --err: #F2786E;
+  --glass: rgba(40, 38, 36, .72); --glass-thick: rgba(40, 38, 36, .9); --glass-solid: #2A2826; --press: rgba(255, 255, 255, .08);
+  --rim: rgba(255, 255, 255, .28); --rim-low: rgba(255, 255, 255, .06); --hair: rgba(255, 255, 255, .09);
+  --track: rgba(255, 255, 255, .07); --lens-fill: rgba(255, 255, 255, .16);
+  --shade: 0 14px 36px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--text); font: 14px/1.4 var(--font);
+  overflow: hidden; -webkit-user-select: none; user-select: none;
+}
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.dold { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+svg.ikon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- Liquid Glass: bara på kontroller som svävar över innehållet ---------- */
+.glass {
+  position: relative; isolation: isolate;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.8); backdrop-filter: blur(18px) saturate(1.8);
+  box-shadow: var(--shade), inset 0 0 0 .5px var(--hair);
+}
+.glass::after { /* kantljus: starkt uppe till vänster och nere till höger, som en böjd yta */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(145deg, var(--rim), var(--rim-low) 38%, transparent 55%, var(--rim-low) 80%, var(--rim));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.glass::before { /* spegelreflex som följer pekaren */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, .28), transparent 70%);
+  opacity: 0; transition: opacity .4s var(--ease);
+}
+.glass:hover::before { opacity: 1; }
+.glass.tonad { background: color-mix(in srgb, var(--accent) 90%, transparent); color: var(--on-accent); }
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .kant { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .glass:not(.tonad) { background: var(--glass-solid); }
+  .kant { display: none; }
+}
+@media (prefers-contrast: more) { :root { --hair: rgba(127, 127, 127, .6); --muted: var(--text2); } }
+
+/* ---------- innehållet: kontaktarket fyller fönstret ---------- */
+#ark { position: fixed; inset: 0; overflow-y: auto; padding: 84px 24px 140px; scrollbar-gutter: stable both-edges; }
+#ark::-webkit-scrollbar { width: 12px; }
+#ark::-webkit-scrollbar-thumb { background: var(--hair); border-radius: 6px; border: 3px solid transparent; background-clip: content-box; }
+#rutnat {
+  list-style: none; margin: 0 auto; padding: 0; max-width: 1480px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 20px 12px;
+}
+.ruta { position: relative; min-width: 0; }
+.bild { aspect-ratio: 1; border-radius: 16px; background: var(--tile); overflow: hidden; box-shadow: inset 0 0 0 .5px var(--hair); }
+.bild img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .35s var(--ease); }
+.bild img.laddad { opacity: 1; }
+.namn {
+  margin-top: 8px; font-size: 12px; color: var(--muted); text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
+}
+.bricka {
+  position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 13px;
+  display: grid; place-items: center; color: #fff; animation: pop .45s var(--spring);
+}
+.bricka.ok { background: color-mix(in srgb, var(--ok) 88%, transparent); }
+.bricka.fel { background: color-mix(in srgb, var(--err) 88%, transparent); }
+.bricka svg.ikon { width: 15px; height: 15px; stroke-width: 2.4; }
+.ta-bort {
+  position: absolute; top: 0; left: 0; width: 44px; height: 44px; border: 0; padding: 8px; background: transparent; /* 44 pt klickyta */
+  opacity: 0; transition: opacity .2s var(--ease);
+}
+.ta-bort .cirkel { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; }
+.ta-bort svg.ikon { width: 14px; height: 14px; stroke-width: 2; }
+.ruta:hover .ta-bort, .ta-bort:focus-visible { opacity: 1; }
+body.kor .ta-bort { display: none; }
+@keyframes pop { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* tomt läge */
+#tom { min-height: calc(100vh - 216px); display: grid; place-items: center; text-align: center; }
+.stapel { position: relative; width: 220px; height: 150px; margin: 0 auto 28px; }
+.foto {
+  position: absolute; left: 50%; top: 50%; width: 120px; height: 92px; margin: -46px 0 0 -60px; border-radius: 12px; overflow: hidden;
+  box-shadow: 0 10px 24px rgba(40, 30, 20, .18), inset 0 0 0 4px rgba(255, 255, 255, .9);
+  background: linear-gradient(#F2B27A, #6E4B5B 75%);
+}
+.foto::before { content: ""; position: absolute; right: 22px; top: 18px; width: 18px; height: 18px; border-radius: 50%; background: #FFF3D6; }
+.foto::after { content: ""; position: absolute; left: -10px; bottom: -6px; width: 90px; height: 50px; background: rgba(30, 22, 30, .45); clip-path: polygon(0 100%, 45% 10%, 100% 100%); }
+.foto:nth-child(1) { transform: rotate(-12deg) translate(-48px, 6px); background: linear-gradient(#A8D5D8, #2E4A6B 75%); }
+.foto:nth-child(2) { transform: rotate(9deg) translate(46px, 4px); background: linear-gradient(#E9CB7A, #3E7D6C 75%); }
+.foto:nth-child(3) { transform: translateY(-6px); }
+.etikett {
+  position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); z-index: 2;
+  padding: 6px 14px; border-radius: 16px; font: 600 12px/20px var(--font); white-space: nowrap;
+}
+#tom h1 { font: 600 24px/1.25 var(--font-display); margin: 0; }
+#tom p { margin: 8px 0 24px; color: var(--text2); }
+.rad { display: inline-flex; gap: 8px; }
+
+/* ---------- knappar ---------- */
+.knapp {
+  height: 44px; padding: 0 20px; border: 0; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px;
+  font-weight: 500; transition: transform .2s var(--ease), background-color .2s var(--ease);
+}
+.knapp:active, .ikonknapp:active, .primar:active:not(:disabled) { transform: scale(.96); }
+.platt { background: transparent; box-shadow: none; }
+.platt:hover { background: var(--press); }
+
+/* ---------- toppen: titel på innehållet, verktyg i en glaskapsel ---------- */
+.kant { position: fixed; left: 0; right: 0; pointer-events: none; z-index: 1;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.kant.topp { top: 0; height: 84px; background: linear-gradient(var(--bg) 20%, transparent);
+  -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
+.kant.botten { bottom: 0; height: 128px; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 70%, transparent));
+  -webkit-mask-image: linear-gradient(transparent, #000 55%); mask-image: linear-gradient(transparent, #000 55%); }
+header { position: fixed; z-index: 2; top: 12px; left: 24px; right: 24px; height: 52px; display: flex; align-items: center; gap: 12px; }
+.titel { font: 600 17px/1 var(--font-display); }
+#antal { color: var(--text2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.spacer { flex: 1; }
+.grupp { display: flex; gap: 2px; padding: 4px; border-radius: 26px; }
+.ikonknapp {
+  width: 44px; height: 44px; border: 0; border-radius: 22px; display: grid; place-items: center; background: transparent; padding: 0;
+  transition: transform .2s var(--ease), background-color .2s var(--ease);
+}
+.ikonknapp:hover { background: var(--press); }
+.ikonknapp:disabled { opacity: .4; }
+#uppdPill { height: 52px; border: 0; border-radius: 26px; padding: 0 18px 0 14px; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- botten: format, alternativ och huvudknappen ---------- */
+#falt {
+  position: fixed; z-index: 2; bottom: 20px; left: 50%; transform: translateX(-50%);
+  width: min(780px, calc(100% - 32px)); height: 66px; padding: 8px; border-radius: 33px;
+  display: flex; align-items: center; gap: 8px;
+}
+.seg { position: relative; display: inline-flex; padding: 3px; border-radius: 25px; background: var(--track); flex: none; }
+.seg label { position: relative; z-index: 1; min-width: 60px; height: 44px; padding: 0 14px; display: grid; place-items: center; border-radius: 22px; font-weight: 600; font-size: 13px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lins { /* markeringen är en liten glaslins som glider mellan valen */
+  position: absolute; top: 3px; bottom: 3px; left: 3px; width: 60px; border-radius: 22px; background: var(--lens-fill);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .12), inset 0 0 0 .5px var(--hair), inset 0 1px 0 var(--rim);
+  transition: transform .5s var(--spring), width .5s var(--spring);
+}
+.seg.liten label { min-width: 0; padding: 0 12px; font-weight: 500; }
+.primar {
+  position: relative; overflow: hidden; height: 50px; padding: 0 24px; border: 0; border-radius: 25px;
+  font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
+  transition: transform .2s var(--ease), background-color .3s var(--ease);
+}
+.primar::before { /* framsteg som fyller knappen */
+  content: ""; position: absolute; inset: 0; z-index: 0; width: var(--p, 0%); background: rgba(255, 255, 255, .24); transition: width .3s var(--ease);
+}
+.primar span { position: relative; z-index: 1; }
+.primar:disabled { background: var(--track); color: var(--muted); }
+.primar:disabled::after { display: none; }
+body.kor .primar:disabled { background: color-mix(in srgb, var(--accent) 90%, transparent); color: var(--on-accent); }
+
+/* ---------- Alternativ ---------- */
+#alt {
+  margin: 0; inset: auto auto 100px auto; width: 380px; padding: 20px; border: 0; border-radius: 28px; color: var(--text);
+  background: var(--glass-thick); /* tjockt material: panel med mycket text */
+  opacity: 0; transform: translateY(8px) scale(.98); transform-origin: bottom center;
+  transition: opacity .25s var(--ease), transform .35s var(--spring), overlay .25s allow-discrete, display .25s allow-discrete;
+}
+#alt:popover-open { opacity: 1; transform: none; }
+@starting-style { #alt:popover-open { opacity: 0; transform: translateY(8px) scale(.98); } }
+.post + .post { margin-top: 18px; }
+.rubrik { display: block; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+.hor { display: flex; align-items: center; gap: 12px; }
+input[type=range] { flex: 1; accent-color: var(--accent); height: 44px; margin: 0; }
+output { min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.notis { font-size: 12px; color: var(--text2); margin-top: 4px; }
+.vaxel { display: flex; align-items: center; gap: 12px; }
+.vaxel label { flex: 1; }
+.vaxel small { display: block; font-size: 12px; color: var(--text2); }
+.switch { appearance: none; -webkit-appearance: none; flex: none; width: 48px; height: 28px; border-radius: 14px; margin: 0; background: var(--track); box-shadow: inset 0 0 0 .5px var(--hair); position: relative; transition: background-color .25s var(--ease); }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 12px; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); transition: transform .35s var(--spring); }
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(20px); }
+.sokvag { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.linje { height: 1px; background: var(--hair); margin: 18px 0; }
+.lank { border: 0; background: transparent; min-height: 44px; padding: 0 12px; margin: -10px -12px; border-radius: 12px; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.lank:hover { background: var(--press); }
+#versionText { flex: 1; color: var(--text2); font-size: 13px; }
+
+/* ---------- toast och släppläge ---------- */
+#toast {
+  position: fixed; z-index: 3; bottom: 100px; left: 50%; height: 56px; padding: 0 6px 0 20px; border-radius: 28px; background: var(--glass-thick);
+  display: flex; align-items: center; gap: 4px; white-space: nowrap; transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+  transition: opacity .3s var(--ease), transform .45s var(--spring);
+}
+#toast.syns { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+#toast .knapp { height: 44px; padding: 0 14px; color: var(--accent); font-weight: 600; }
+#slapp {
+  position: fixed; inset: 12px; z-index: 5; border-radius: 28px; display: grid; place-items: center; pointer-events: none;
+  opacity: 0; transition: opacity .2s var(--ease); box-shadow: inset 0 0 0 2px var(--accent), var(--shade);
+}
+#slapp div { font: 600 22px var(--font-display); }
+body.drar #slapp { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}
+@media (forced-colors: active) {
+  .glass, .primar, .seg label, .switch { border: 1px solid CanvasText; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs id="linser"></defs>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-mapp" viewBox="0 0 24 24"><path d="M12 10v6M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-sopor" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+  <symbol id="i-reglage" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+  <symbol id="i-bock" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-kryss" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-utrop" viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></symbol>
+  <symbol id="i-ner" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+</svg>
+
+<main id="ark" aria-label="Bilder">
+  <section id="tom">
+    <div>
+      <div class="stapel" aria-hidden="true">
+        <div class="foto"></div><div class="foto"></div><div class="foto"></div>
+        <div class="etikett glass">HEIC → JPG</div>
+      </div>
+      <h1>Dra hit bilder eller en mapp</h1>
+      <p>iPhone-bilder (HEIC) blir JPG som går att öppna överallt</p>
+      <div class="rad">
+        <button class="knapp glass" id="tomBilder">Välj bilder…</button>
+        <button class="knapp glass" id="tomMapp">Välj mapp…</button>
+      </div>
+    </div>
+  </section>
+  <ul id="rutnat" aria-label="Valda bilder"></ul>
+</main>
+<div class="kant topp"></div>
+<div class="kant botten"></div>
+
+<header>
+  <span class="titel">Bildkonverterare</span>
+  <span id="antal"></span>
+  <span class="spacer"></span>
+  <button id="uppdPill" class="glass" data-lens="40" hidden><span data-ikon="ner"></span><span class="t"></span></button>
+  <div class="grupp glass" data-lens="40" role="toolbar" aria-label="Bilder">
+    <button class="ikonknapp" id="laggBilder" aria-label="Lägg till bilder" title="Lägg till bilder (Ctrl+O)"><span data-ikon="plus"></span></button>
+    <button class="ikonknapp" id="laggMapp" aria-label="Lägg till mapp" title="Lägg till mapp (Ctrl+Skift+O)"><span data-ikon="mapp"></span></button>
+    <button class="ikonknapp" id="rensa" aria-label="Rensa listan" title="Rensa listan (Delete)"><span data-ikon="sopor"></span></button>
+  </div>
+</header>
+
+<footer id="falt" class="glass" data-lens="70">
+  <div class="seg" role="radiogroup" aria-label="Format" id="format">
+    <span class="lins" aria-hidden="true"></span>
+    <label><input type="radio" name="format" value="JPG" checked>JPG</label>
+    <label><input type="radio" name="format" value="PNG">PNG</label>
+    <label><input type="radio" name="format" value="WEBP">WebP</label>
+    <label><input type="radio" name="format" value="PDF">PDF</label>
+  </div>
+  <button class="knapp platt" id="altKnapp" popovertarget="alt" aria-haspopup="dialog" title="Alternativ (Ctrl+,)"><span data-ikon="reglage"></span>Alternativ</button>
+  <span class="spacer"></span>
+  <button class="primar glass tonad" id="kor" disabled><span class="t">Konvertera</span></button>
+</footer>
+
+<div id="alt" class="glass" popover role="dialog" aria-label="Alternativ" data-lens="50">
+  <div class="post">
+    <span class="rubrik" id="storlekRubrik">Största storlek</span>
+    <div class="seg liten" role="radiogroup" aria-labelledby="storlekRubrik" id="storlek">
+      <span class="lins" aria-hidden="true"></span>
+      <label><input type="radio" name="storlek" value="Original" checked>Original</label>
+      <label><input type="radio" name="storlek" value="3840">4K</label>
+      <label><input type="radio" name="storlek" value="2048">2048 px</label>
+      <label><input type="radio" name="storlek" value="1280">1280 px</label>
+    </div>
+  </div>
+  <div class="post">
+    <label class="rubrik" for="kvalitet">Kvalitet</label>
+    <div class="hor"><input type="range" id="kvalitet" min="10" max="100" step="5" value="90"><output for="kvalitet" id="kvalitetVarde">90</output></div>
+    <div class="notis" id="pngNotis" hidden>PNG sparar utan kvalitetsförlust</div>
+  </div>
+  <div class="post vaxel">
+    <label for="gps">Ta bort GPS-position<small>Så ingen ser var bilden togs</small></label>
+    <input type="checkbox" class="switch" role="switch" id="gps" checked>
+  </div>
+  <div class="post">
+    <span class="rubrik">Spara i</span>
+    <div class="hor"><span class="sokvag" id="utmapp">Samma mapp som originalen</span>
+      <button class="lank" id="aterstall" hidden>Återställ</button>
+      <button class="lank" id="andra">Ändra…</button></div>
+  </div>
+  <div class="linje"></div>
+  <div class="hor"><span id="versionText">Version</span><button class="lank" id="sok">Sök efter uppdateringar</button></div>
+</div>
+
+<div id="toast" class="glass" role="status" data-lens="40"><span id="toastText"></span>
+  <button class="knapp platt" id="visa">Visa i Utforskaren</button>
+  <button class="ikonknapp" id="stangToast" aria-label="Stäng"><span data-ikon="kryss"></span></button>
+</div>
+<div id="slapp" class="glass" aria-hidden="true"><div>Släpp för att lägga till</div></div>
+<div id="live" class="dold" aria-live="polite"></div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const $ = (s) => document.querySelector(s);
+const api = () => window.pywebview.api;
+
+function ikon(namn) {
+  const s = document.createElementNS(NS, 'svg');
+  s.setAttribute('class', 'ikon');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('aria-hidden', 'true');
+  const u = document.createElementNS(NS, 'use');
+  u.setAttribute('href', '#i-' + namn);
+  s.append(u);
+  return s;
+}
+document.querySelectorAll('[data-ikon]').forEach((el) => el.replaceWith(ikon(el.dataset.ikon)));
+const satt = (el, text) => { el.querySelector('.t').textContent = text; };
+
+const bilder = new Map();
+let kor = false, klara = 0, totalt = 0, version = 'dev';
+
+const fmtStorlek = (b) => b >= 1e6 ? (b / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.round(b / 1e3) + ' kB';
+const valtInput = (namn) => document.querySelector(`input[name=${namn}]:checked`);
+const sag = (t) => { $('#live').textContent = t; };
+const ord = (n) => (n === 1 ? 'bild' : 'bilder');
+
+function info() {
+  const n = bilder.size;
+  const byte = [...bilder.values()].reduce((s, b) => s + b.storlek, 0);
+  $('#tom').hidden = n > 0;
+  $('#antal').textContent = n ? `${n} ${ord(n)} · ${fmtStorlek(byte)}` : '';
+  $('#rensa').disabled = !n || kor;
+  const knapp = $('#kor');
+  if (!kor) {
+    knapp.disabled = !n;
+    satt(knapp, n ? `Konvertera ${n} ${ord(n)} till ${valtInput('format').parentElement.textContent.trim()}` : 'Konvertera');
+    knapp.style.setProperty('--p', '0%');
+  }
+  const png = valtInput('format').value === 'PNG';
+  $('#kvalitet').disabled = png;
+  $('#pngNotis').hidden = !png;
+}
+
+function nyRuta(b) {
+  const li = document.createElement('li');
+  li.className = 'ruta';
+  const ram = document.createElement('div');
+  ram.className = 'bild';
+  ram.append(document.createElement('img'));
+  ram.firstChild.alt = '';
+  const namn = document.createElement('div');
+  namn.className = 'namn';
+  namn.textContent = namn.title = b.namn;
+  const bort = document.createElement('button');
+  bort.className = 'ta-bort';
+  bort.setAttribute('aria-label', `Ta bort ${b.namn}`);
+  const cirkel = document.createElement('span');
+  cirkel.className = 'cirkel glass';
+  cirkel.append(ikon('kryss'));
+  bort.append(cirkel);
+  bort.onclick = () => { api().ta_bort(b.id); li.remove(); bilder.delete(b.id); info(); };
+  li.append(ram, namn, bort);
+  b.el = li;
+  bilder.set(b.id, b);
+  $('#rutnat').append(li);
+}
+
+async function lagg(funk) {
+  if (kor) return;
+  app.lagdaTill(await api()[funk]());
+}
+
+window.app = {
+  lagdaTill(nya) {
+    document.body.classList.remove('drar');
+    if (!nya || !nya.length) return;
+    gomToast();
+    for (const b of nya) nyRuta(b);
+    info();
+    sag(`${nya.length} ${ord(nya.length)} tillagda`);
+  },
+  tumme(id, src) {
+    const b = bilder.get(id);
+    if (!b || !src) return;
+    const img = b.el.querySelector('img');
+    img.onload = () => img.classList.add('laddad');
+    img.src = src;
+  },
+  bildKlar(id, fel) {
+    klara++;
+    const b = bilder.get(id);
+    if (b) {
+      b.el.querySelector('.bricka')?.remove();
+      const s = document.createElement('span');
+      s.className = 'bricka glass ' + (fel ? 'fel' : 'ok');
+      s.append(ikon(fel ? 'utrop' : 'bock'));
+      s.title = fel || 'Klar';
+      s.setAttribute('role', 'img');
+      s.setAttribute('aria-label', fel ? `Gick inte: ${fel}` : 'Klar');
+      b.el.querySelector('.bild').after(s);
+    }
+    satt($('#kor'), `Konverterar ${klara} av ${totalt}`);
+    $('#kor').style.setProperty('--p', `${(klara / totalt) * 100}%`);
+  },
+  allaKlara(ok, nfel) {
+    kor = false;
+    document.body.classList.remove('kor');
+    info();
+    const text = nfel ? `${ok} klara, ${nfel} gick inte` : `${ok} ${ord(ok)} klara`;
+    visaToast(text, ok > 0);
+    sag(text);
+  },
+  uppdateringFramsteg(a) { satt($('#uppdPill'), `Laddar ner ${Math.round(a * 100)} %`); },
+  uppdateringFel(t) {
+    $('#uppdPill').disabled = false;
+    satt($('#uppdPill'), 'Försök igen');
+    visaToast(t, false);
+  },
+};
+
+async function konvertera() {
+  if (kor || !bilder.size) return;
+  for (const b of bilder.values()) b.el.querySelector('.bricka')?.remove();
+  kor = true; klara = 0; totalt = bilder.size;
+  document.body.classList.add('kor');
+  gomToast();
+  $('#kor').disabled = $('#rensa').disabled = true;
+  satt($('#kor'), `Konverterar 0 av ${totalt}`);
+  const startad = await api().konvertera({
+    format: valtInput('format').value, storlek: valtInput('storlek').value,
+    kvalitet: $('#kvalitet').value, gps: $('#gps').checked,
+  });
+  if (!startad) { kor = false; document.body.classList.remove('kor'); info(); }
+}
+
+let toastTimer;
+function visaToast(text, medVisa) {
+  $('#toastText').textContent = text;
+  $('#visa').hidden = !medVisa;
+  $('#toast').classList.add('syns');
+  requestAnimationFrame(() => linsa($('#toast')));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(gomToast, 12000);
+}
+function gomToast() { $('#toast').classList.remove('syns'); }
+
+/* ---------- segmenterade kontroller: linsen glider till valet ---------- */
+function flyttaLins(seg) {
+  const lbl = seg.querySelector('input:checked').parentElement;
+  const lins = seg.querySelector('.lins');
+  lins.style.width = lbl.offsetWidth + 'px';
+  lins.style.transform = `translateX(${lbl.offsetLeft - 3}px)`;
+}
+for (const seg of document.querySelectorAll('.seg')) {
+  seg.addEventListener('change', () => { flyttaLins(seg); info(); });
+}
+document.fonts.ready.then(() => document.querySelectorAll('.seg').forEach(flyttaLins));
+
+/* ---------- Liquid Glass: ljusbrytning i kanten, en förskjutningskarta per glasyta ---------- */
+let linsNr = 0;
+function linsa(el) {
+  if (!el.dataset.lens || matchMedia('(prefers-reduced-transparency: reduce)').matches) return;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  if (w < 4 || h < 4) return;
+  const rad = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, h / 2, w / 2);
+  const band = Math.min(22, h / 2);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const d = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = x + .5 - w / 2, dy = y + .5 - h / 2;
+      const px = Math.abs(dx) - (w / 2 - rad), py = Math.abs(dy) - (h / 2 - rad);
+      const ut = Math.hypot(Math.max(px, 0), Math.max(py, 0));
+      const avst = rad - ut - Math.min(Math.max(px, py), 0); // avstånd in från kanten
+      let nx = 0, ny = 0;
+      if (px > 0 && py > 0) { nx = px / ut; ny = py / ut; } else if (px > py) nx = 1; else ny = 1;
+      const t = Math.max(0, 1 - avst / band) ** 2;
+      const i = (y * w + x) * 4;
+      d.data[i] = 128 - Math.sign(dx) * nx * t * 127; // läs innifrån: kanten förstorar som en lins
+      d.data[i + 1] = 128 - Math.sign(dy) * ny * t * 127;
+      d.data[i + 2] = 128; d.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(d, 0, 0);
+  const id = el.dataset.lensId || (el.dataset.lensId = 'lins' + (++linsNr));
+  let f = document.getElementById(id);
+  if (!f) {
+    f = document.createElementNS(NS, 'filter');
+    f.id = id;
+    f.setAttribute('color-interpolation-filters', 'sRGB');
+    f.setAttribute('filterUnits', 'userSpaceOnUse');
+    const bild = document.createElementNS(NS, 'feImage');
+    bild.setAttribute('result', 'karta');
+    bild.setAttribute('preserveAspectRatio', 'none');
+    const forsk = document.createElementNS(NS, 'feDisplacementMap');
+    forsk.setAttribute('in', 'SourceGraphic');
+    forsk.setAttribute('in2', 'karta');
+    forsk.setAttribute('xChannelSelector', 'R');
+    forsk.setAttribute('yChannelSelector', 'G');
+    f.append(bild, forsk);
+    $('#linser').append(f);
+  }
+  for (const [k, v] of [['x', 0], ['y', 0], ['width', w], ['height', h]]) {
+    f.setAttribute(k, v); f.firstChild.setAttribute(k, v);
+  }
+  f.firstChild.setAttribute('href', c.toDataURL());
+  f.lastChild.setAttribute('scale', el.dataset.lens);
+  const bf = `url(#${id}) blur(12px) saturate(1.8)`;
+  el.style.backdropFilter = bf;
+  el.style.webkitBackdropFilter = bf;
+}
+const ro = new ResizeObserver((poster) => poster.forEach((p) => linsa(p.target)));
+document.querySelectorAll('[data-lens]').forEach((el) => ro.observe(el));
+
+/* spegelreflexen följer pekaren */
+document.addEventListener('pointermove', (e) => {
+  const el = e.target.closest?.('.glass');
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty('--mx', `${e.clientX - r.left}px`);
+  el.style.setProperty('--my', `${e.clientY - r.top}px`);
+});
+
+/* ---------- Alternativ ---------- */
+const alt = $('#alt');
+alt.addEventListener('beforetoggle', (e) => {
+  if (e.newState !== 'open') return;
+  gomToast(); // aldrig glas ovanpå glas
+  const k = $('#altKnapp').getBoundingClientRect();
+  alt.style.left = Math.min(Math.max(16, k.left + k.width / 2 - 180), innerWidth - 376) + 'px';
+});
+alt.addEventListener('toggle', (e) => {
+  if (e.newState !== 'open') return;
+  flyttaLins($('#storlek'));
+  linsa(alt);
+  valtInput('storlek').focus();
+});
+$('#kvalitet').addEventListener('input', (e) => { $('#kvalitetVarde').textContent = e.target.value; });
+$('#andra').onclick = async () => {
+  const m = await api().valj_utmapp();
+  if (m) { $('#utmapp').textContent = $('#utmapp').title = m; $('#aterstall').hidden = false; }
+};
+$('#aterstall').onclick = () => {
+  api().aterstall_utmapp();
+  $('#utmapp').textContent = 'Samma mapp som originalen';
+  $('#utmapp').title = '';
+  $('#aterstall').hidden = true;
+};
+
+/* ---------- uppdatering ---------- */
+async function sok(tyst) {
+  const svar = await api().sok_uppdatering();
+  if (svar.status === 'ny') {
+    const pill = $('#uppdPill');
+    pill.hidden = false;
+    pill.disabled = false;
+    satt(pill, `Uppdatera till ${svar.version}`);
+    requestAnimationFrame(() => linsa(pill));
+    $('#versionText').textContent = `Version ${version}, ${svar.version} finns`;
+  } else if (!tyst) {
+    $('#versionText').textContent = {
+      senaste: `Version ${version} är den senaste`,
+      fel: 'Kunde inte nå GitHub just nu',
+      dev: 'Utvecklarversion, uppdateras inte',
+    }[svar.status];
+  }
+}
+$('#sok').onclick = () => { $('#versionText').textContent = 'Söker…'; sok(false); };
+$('#uppdPill').onclick = async () => {
+  $('#uppdPill').disabled = true;
+  satt($('#uppdPill'), 'Laddar ner…');
+  if (!(await api().uppdatera())) app.uppdateringFel('Uppdatering fungerar bara i den nedladdade .exe-filen');
+};
+
+/* ---------- händelser ---------- */
+$('#laggBilder').onclick = $('#tomBilder').onclick = () => lagg('valj_bilder');
+$('#laggMapp').onclick = $('#tomMapp').onclick = () => lagg('valj_mapp');
+$('#rensa').onclick = () => {
+  if (kor) return;
+  api().rensa(); bilder.clear(); $('#rutnat').replaceChildren(); gomToast(); info(); sag('Listan är tom');
+};
+$('#kor').onclick = konvertera;
+$('#visa').onclick = () => api().visa_mapp();
+$('#stangToast').onclick = gomToast;
+
+let djup = 0; // dragenter/dragleave kommer från varje barn: räkna
+document.addEventListener('dragenter', () => { if (++djup === 1 && !kor) document.body.classList.add('drar'); });
+document.addEventListener('dragleave', () => { if (--djup <= 0) { djup = 0; document.body.classList.remove('drar'); } });
+document.addEventListener('drop', () => { djup = 0; setTimeout(() => document.body.classList.remove('drar'), 600); });
+
+document.addEventListener('keydown', (e) => {
+  const iKontroll = e.target.matches('input, button');
+  if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); lagg(e.shiftKey ? 'valj_mapp' : 'valj_bilder'); }
+  else if (e.ctrlKey && e.key === ',') { e.preventDefault(); alt.togglePopover(); }
+  else if (e.key === 'Delete' && !iKontroll) $('#rensa').click();
+  else if (e.key === 'Enter' && !iKontroll) konvertera();
+  else if (e.key === 'Escape') gomToast();
+});
+
+window.addEventListener('pywebviewready', async () => {
+  version = await api().version();
+  $('#versionText').textContent = version === 'dev' ? 'Utvecklarversion' : `Version ${version}`;
+  info();
+  sok(true);
+});
+info();
+</script>
+</body>
+</html>

@@ -17,8 +17,14 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt pyinstaller
       - run: python test_konvertera.py
+      - run: python test_uppdatera.py
       - run: python ci/skarmdump.py
-      - run: pyinstaller --onefile --windowed --name Bildkonverterare --collect-all pillow_heif bildkonverterare.py
+      - name: Satt version
+        shell: pwsh
+        run: |
+          "__version__ = `"1.$env:GITHUB_RUN_NUMBER`"" | Out-File -Encoding utf8 version.py
+          Get-Content version.py
+      - run: pyinstaller --onefile --windowed --name Bildkonverterare --collect-all pillow_heif --add-data "ui;ui" bildkonverterare.py
       - name: Roktest av exe (slapp-pa-ikonen-laget)
         shell: pwsh
         run: |

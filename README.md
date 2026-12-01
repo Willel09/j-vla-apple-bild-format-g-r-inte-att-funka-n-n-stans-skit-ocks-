@@ -17,6 +17,7 @@ Alla versioner finns under [Releases](https://github.com/Willel09/j-vla-apple-bi
 - **Snabbast:** släpp bilder eller en mapp på `Bildkonverterare.exe`-ikonen. De blir JPG bredvid originalen.
 - **I fönstret:** dra in bilder eller en mapp, eller klicka på *Välj bilder*. Välj format och storlek och klicka på *Konvertera*. Enter fungerar också.
 - `Ctrl+O` öppnar filväljaren och `Delete` tömmer listan.
+- **Uppdatera:** när en ny version finns visas *Uppdatera till …* uppe till höger. Ett klick laddar ner den, kontrollerar den och startar om. Du kan också söka själv under *Alternativ*.
 
 ## Vad den gör med bilderna
 
@@ -26,4 +27,4 @@ Alla versioner finns under [Releases](https://github.com/Willel09/j-vla-apple-bi
 - Skriver aldrig över något. Finns `IMG_1.jpg` redan blir den nya `IMG_1 (1).jpg`.
 - Rör aldrig originalen
 
-Fönstret följer Windows ljusa eller mörka läge.
+Fönstret följer Windows ljusa eller mörka läge och stänger av genomskinligheten om du har slagit av *Genomskinlighetseffekter* i Windows. Det kräver Windows 10 eller 11.
