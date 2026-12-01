@@ -95,7 +95,8 @@ def tumnagel(f, sida):
         return f, None
 
 
-class App(tk.Tk):
+# Rotfönstret behöver DnDWrapper för drop_target_register; övriga widgets får det av tkinterdnd2.
+class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
     def __init__(self, tema=None):
         super().__init__()
         self.c = c = FARGER[tema or systemtema()]

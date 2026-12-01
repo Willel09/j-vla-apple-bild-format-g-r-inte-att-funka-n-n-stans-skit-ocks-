@@ -4,7 +4,13 @@ iPhone sparar bilder som HEIC, och det formatet går inte att öppna på halva i
 
 ## Ladda ner
 
-Under **Actions → Bygg Windows .exe**, öppna senaste körningen och ladda ner **Bildkonverterare** under Artifacts. Packa upp zip-filen och kör `Bildkonverterare.exe`. Det behövs ingen installation.
+### [⬇ Ladda ner Bildkonverterare.exe](https://github.com/Willel09/j-vla-apple-bild-format-g-r-inte-att-funka-n-n-stans-skit-ocks-/releases/latest/download/Bildkonverterare.exe)
+
+Dubbelklicka på filen. Det behövs ingen installation.
+
+Första gången kan Windows säga *Windows skyddade datorn*, eftersom programmet inte är signerat med ett köpt certifikat. Klicka på **Mer information** och sedan **Kör ändå**.
+
+Alla versioner finns under [Releases](https://github.com/Willel09/j-vla-apple-bild-format-g-r-inte-att-funka-n-n-stans-skit-ocks-/releases).
 
 ## Använd
 
@@ -21,11 +27,3 @@ Under **Actions → Bygg Windows .exe**, öppna senaste körningen och ladda ner
 - Rör aldrig originalen
 
 Fönstret följer Windows ljusa eller mörka läge.
-
-## Utveckla
-
-```
-pip install -r requirements.txt
-python test_konvertera.py
-python bildkonverterare.py
-```
