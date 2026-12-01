@@ -47,7 +47,7 @@ for tema in ("light", "dark"):
     if tema == "light":
         dump(app, "skarmdump-tom.png")
     app.lagg_till([tmp])
-    vanta(app, lambda: len(app.tummar) == len(himlar))
+    vanta(app, lambda: app.filer and len(app.tummar) == len(app.filer))
     app.starta()
     vanta(app, lambda: not app.kor_pagar)
     assert all(app.status.values()), app.status

@@ -226,7 +226,6 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
 
         # Kontaktarket: dina bilder är det enda färgstarka i fönstret.
         ark_ram = ttk.Frame(sida)
-        ark_ram.pack(fill="both", expand=True)
         self.ark = tk.Canvas(ark_ram, bg=c["sheet"], highlightthickness=1, highlightbackground=c["line"],
                              highlightcolor=c["line"], bd=0)
         self.rull = ttk.Scrollbar(ark_ram, orient="vertical", command=self.ark.yview)
@@ -247,7 +246,6 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
         self.tom.place(relx=0.5, rely=0.5, anchor="center")
 
         rad = ttk.Frame(sida)
-        rad.pack(fill="x", pady=(p(8), 0))
         self.info = ttk.Label(rad, text="", style="Muted.TLabel")
         self.info.pack(side="left")
         self.rensa_knapp = ttk.Button(rad, text="Rensa", style="Link.TButton", command=self.rensa)
@@ -256,7 +254,6 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
 
         # Inställningar
         inst = ttk.Frame(sida)
-        inst.pack(fill="x", pady=(p(16), 0))
         inst.columnconfigure(1, weight=1)
         self.fmt = tk.StringVar(value="JPG")
         self.storlek = tk.StringVar(value="Original")
@@ -295,9 +292,8 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
         ttk.Button(r3, text="Ändra…", style="Link.TButton", command=self.valj_ut).pack(side="left", padx=(p(8), 0))
 
         # Botten: förlopp och en tydlig huvudknapp
-        tk.Frame(sida, height=1, bg=c["line"]).pack(fill="x", pady=(p(16), p(16)))
+        linje = tk.Frame(sida, height=1, bg=c["line"])
         botten = ttk.Frame(sida)
-        botten.pack(fill="x")
         self.kor_knapp = ttk.Button(botten, style="Accent.TButton", command=self.starta)
         self.kor_knapp.pack(side="right")
         self.klar_text = ttk.Label(botten, text="", style="Secondary.TLabel")
@@ -314,6 +310,10 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
                 w.dnd_bind("<<DropEnter>>", lambda e: self.slapp_lage(True))
                 w.dnd_bind("<<DropLeave>>", lambda e: self.slapp_lage(False))
                 w.dnd_bind("<<Drop>>", self.slappt)
+        # Packas nerifrån och upp så att kontaktarket krymper först när fönstret är lågt.
+        for w, y in ((botten, 0), (linje, p(16)), (inst, (p(16), 0)), (rad, (p(8), 0))):
+            w.pack(side="bottom", fill="x", pady=y)
+        ark_ram.pack(fill="both", expand=True)
         self.uppdatera()
 
     # ---------- dra och släpp ----------
@@ -333,7 +333,7 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
         for f in nya:
             self.filer.append(f)
             self.status[f] = None
-            self.tpool.submit(lambda f=f: self.tq.put(lambda t=tumnagel(f, self.px(208)): self.ny_tumme(*t)))
+            self.tpool.submit(lambda f=f: self.tq.put(lambda t=tumnagel(f, self.px(96)): self.ny_tumme(*t)))
         if nya:
             self.klar_text.configure(text="")
             self.visa_knapp.pack_forget()
@@ -372,7 +372,8 @@ class App(tk.Tk, *([TkinterDnD.DnDWrapper] if TkinterDnD else [])):
         if n:
             self.tom.place_forget()
             mb = sum(f.stat().st_size for f in self.filer if f.exists()) / 1e6
-            self.info.configure(text=f"{n} {'bild' if n == 1 else 'bilder'} · {mb:.1f} MB".replace(".", ","))
+            storlek = f"{mb:.1f} MB".replace(".", ",") if mb >= 1 else f"{mb * 1000:.0f} kB"
+            self.info.configure(text=f"{n} {'bild' if n == 1 else 'bilder'} · {storlek}")
             for b in (self.rensa_knapp, *self.mer_knappar):
                 b.pack(side="right")
         else:
