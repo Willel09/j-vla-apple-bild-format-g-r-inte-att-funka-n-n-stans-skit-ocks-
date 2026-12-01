@@ -13,6 +13,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt pyinstaller
       - run: python test_konvertera.py
+      - run: python ci/skarmdump.py
       - run: pyinstaller --onefile --windowed --name Bildkonverterare --collect-all pillow_heif bildkonverterare.py
       - name: Roktest av exe (slapp-pa-ikonen-laget)
         shell: pwsh
@@ -20,6 +21,18 @@ jobs:
           python -c "from PIL import Image; import pillow_heif; pillow_heif.register_heif_opener(); Image.new('RGB',(64,32),'blue').save('rok.heic')"
           $p = Start-Process dist\Bildkonverterare.exe -ArgumentList '--tyst','rok.heic' -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path rok.jpg)) { throw "exe misslyckades ($($p.ExitCode))" }
+      - name: Skarmdump av exe (tomt fonster)
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\Bildkonverterare.exe -PassThru
+          Start-Sleep 8
+          python -c "from PIL import ImageGrab; ImageGrab.grab().save('skarmdump-exe.png')"
+          Stop-Process -Id $p.Id
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Skarmdumpar
+          path: skarmdump-*.png
       - uses: actions/upload-artifact@v4
         with:
           name: Bildkonverterare
