@@ -1,0 +1,26 @@
+name: Bygg Windows .exe
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python test_konvertera.py
+      - run: pyinstaller --onefile --windowed --name Bildkonverterare --collect-all pillow_heif bildkonverterare.py
+      - name: Roktest av exe (slapp-pa-ikonen-laget)
+        shell: pwsh
+        run: |
+          python -c "from PIL import Image; import pillow_heif; pillow_heif.register_heif_opener(); Image.new('RGB',(64,32),'blue').save('rok.heic')"
+          $p = Start-Process dist\Bildkonverterare.exe -ArgumentList '--tyst','rok.heic' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path rok.jpg)) { throw "exe misslyckades ($($p.ExitCode))" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bildkonverterare
+          path: dist/Bildkonverterare.exe
